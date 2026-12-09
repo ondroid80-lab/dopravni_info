@@ -17,12 +17,13 @@ import androidx.work.WorkerParameters
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
-/** Běží jednou denně v ranní čas a pošle notifikaci s přehledem. */
+/** Běží jednou denně v nastavený čas a pošle notifikaci s přehledem. */
 class TrafficWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
 
     override fun doWork(): Result {
-        val briefing = Api.briefing(BuildConfig.TOMTOM_KEY)
-        showNotification(applicationContext, briefing.text())
+        val ctx = applicationContext
+        val briefing = Api.briefing(BuildConfig.TOMTOM_KEY, Prefs.home(ctx), Prefs.work(ctx))
+        showNotification(ctx, briefing.text())
         return Result.success()
     }
 
@@ -30,12 +31,12 @@ class TrafficWorker(context: Context, params: WorkerParameters) : Worker(context
         private const val WORK_NAME = "ranni_prehled"
         private const val CHANNEL_ID = "ranni_prehled"
 
-        /** Naplánuje denní běh na nejbližší Config.MORNING_HOUR:MORNING_MINUTE. */
+        /** Naplánuje denní běh na nejbližší čas nastavený v aplikaci. */
         fun schedule(context: Context) {
             val now = Calendar.getInstance()
             val next = (now.clone() as Calendar).apply {
-                set(Calendar.HOUR_OF_DAY, Config.MORNING_HOUR)
-                set(Calendar.MINUTE, Config.MORNING_MINUTE)
+                set(Calendar.HOUR_OF_DAY, Prefs.hour(context))
+                set(Calendar.MINUTE, Prefs.minute(context))
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
                 if (before(now)) add(Calendar.DAY_OF_MONTH, 1)

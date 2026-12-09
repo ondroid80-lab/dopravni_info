@@ -16,7 +16,7 @@ Ranní notifikace a přehled trasy domov → práce: provoz (TomTom) a počasí 
    TOMTOM_KEY=tvůj_klíč
    ```
    Nedávej ho do projektu ani do Gitu.
-2. **Souřadnice:** v `app/src/main/java/com/example/dopravniprehled/Config.kt` nastav `HOME_LAT/LON` a `WORK_LAT/LON`.
+2. **Adresy a čas:** po prvním spuštění se otevře obrazovka Nastavení. Zadej adresu domova a práce a čas ranní notifikace. Adresy se převedou na souřadnice přes TomTom.
 3. **Otevři projekt** v Android Studiu (File → Open → složka `dopravni-prehled`). Při prvním otevření Studio stáhne Gradle wrapper a závislosti.
 4. **Spusť** tlačítkem Run na telefonu s Androidem 8.0 nebo novějším. Při prvním spuštění povol notifikace.
 

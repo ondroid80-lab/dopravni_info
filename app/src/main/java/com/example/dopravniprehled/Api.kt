@@ -6,18 +6,40 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
 
+/** Aktuální počasí v jednom místě. */
+data class WeatherNow(val temp: Double, val precip: Double, val gust: Double) {
+    fun icon(): String = when {
+        precip > 0.0 -> "🌧️"
+        gust >= 50.0 -> "💨"
+        temp <= 0.0 -> "❄️"
+        temp >= 25.0 -> "☀️"
+        else -> "⛅"
+    }
+}
+
 /** Výsledek jedné kontroly trasy. */
 data class Briefing(
+    val configured: Boolean,
     val incidentCount: Int,
-    val incidentLine: String,
-    val weatherLines: List<String>,
+    val incidentDetail: String,
+    val home: WeatherNow?,
+    val work: WeatherNow?,
     val errors: List<String>
 ) {
-    fun text(): String = buildString {
-        appendLine(incidentLine)
-        weatherLines.forEach { appendLine(it) }
-        if (errors.isNotEmpty()) appendLine("Chyby: " + errors.joinToString("; "))
-    }.trim()
+    fun text(): String {
+        if (!configured) return "Nejdřív nastav adresy v Nastavení"
+        val lines = mutableListOf<String>()
+        lines.add(
+            if (incidentCount == 0) "Provoz: bez incidentů na trase"
+            else "Provoz: $incidentCount incidentů"
+        )
+        home?.let { lines.add("Doma ${it.icon()} ${fmt("%.0f", it.temp)} °C, srážky ${fmt("%.1f", it.precip)} mm") }
+        work?.let { lines.add("V práci ${it.icon()} ${fmt("%.0f", it.temp)} °C, srážky ${fmt("%.1f", it.precip)} mm") }
+        if (errors.isNotEmpty()) lines.add("Chyby: " + errors.joinToString("; "))
+        return lines.joinToString("\n")
+    }
+
+    private fun fmt(pattern: String, v: Double): String = String.format(Locale.US, pattern, v)
 }
 
 object Api {
@@ -75,75 +97,67 @@ object Api {
                 "Attributes" to "incidents(properties(iconCategory))"
             )
         )
-        val arr = JSONObject(body).optJSONArray("incidents")
-            ?: return 0 to "Provoz: žádné incidenty na trase"
+        val arr = JSONObject(body).optJSONArray("incidents") ?: return 0 to ""
         val counts = linkedMapOf<String, Int>()
         for (i in 0 until arr.length()) {
             val cat = arr.getJSONObject(i).optJSONObject("properties")
                 ?.opt("iconCategory")?.toString() ?: "ostatní"
             counts[cat] = (counts[cat] ?: 0) + 1
         }
-        val line = if (arr.length() == 0) {
-            "Provoz: žádné incidenty na trase"
-        } else {
-            val detail = counts.entries.joinToString(", ") { "kat. ${it.key}: ${it.value}" }
-            "Provoz: ${arr.length()} incidentů ($detail)"
-        }
-        return arr.length() to line
+        val detail = counts.entries.joinToString(", ") { "kat. ${it.key}: ${it.value}" }
+        return arr.length() to detail
     }
 
     /**
      * Aktuální počasí přes Open-Meteo (model vychází z ČHMÚ ALADIN pro ČR,
      * ale jde o třetí stranu). Výstrahy ČHMÚ zatím nejsou zapojené.
      */
-    fun weather(label: String, p: Prefs.Point): String {
+    fun weather(p: Prefs.Point): WeatherNow {
         val url = "https://api.open-meteo.com/v1/forecast" +
             String.format(Locale.US, "?latitude=%.4f&longitude=%.4f", p.lat, p.lon) +
             "&current=temperature_2m,precipitation,wind_gusts_10m&timezone=Europe%2FPrague"
         val cur = JSONObject(get(url)).getJSONObject("current")
-        return String.format(
-            Locale.US,
-            "Počasí %s: %.1f °C, srážky %.1f mm, nárazy větru %.0f km/h",
-            label,
-            cur.getDouble("temperature_2m"),
-            cur.getDouble("precipitation"),
-            cur.getDouble("wind_gusts_10m")
+        return WeatherNow(
+            temp = cur.getDouble("temperature_2m"),
+            precip = cur.getDouble("precipitation"),
+            gust = cur.getDouble("wind_gusts_10m")
         )
     }
 
     /** Složí přehled. Chyba jednoho zdroje nezastaví ostatní. */
     fun briefing(tomtomKey: String, home: Prefs.Point?, work: Prefs.Point?): Briefing {
-        val errors = mutableListOf<String>()
         if (home == null || work == null) {
-            return Briefing(0, "Nejdřív nastav adresy v Nastavení", emptyList(), emptyList())
+            return Briefing(false, 0, "", null, null, emptyList())
         }
+        val errors = mutableListOf<String>()
 
         var count = 0
-        var incidentLine = "Provoz: data nedostupná"
+        var detail = ""
         if (tomtomKey.isBlank()) {
             errors.add("v buildu chybí TOMTOM_KEY")
         } else {
             try {
-                val (c, line) = incidents(tomtomKey, home, work)
+                val (c, d) = incidents(tomtomKey, home, work)
                 count = c
-                incidentLine = line
+                detail = d
             } catch (e: Exception) {
                 errors.add("TomTom: ${e.message}")
             }
         }
 
-        val weatherLines = mutableListOf<String>()
-        try {
-            weatherLines.add(weather("doma", home))
+        val homeWeather = try {
+            weather(home)
         } catch (e: Exception) {
             errors.add("počasí doma: ${e.message}")
+            null
         }
-        try {
-            weatherLines.add(weather("v práci", work))
+        val workWeather = try {
+            weather(work)
         } catch (e: Exception) {
             errors.add("počasí v práci: ${e.message}")
+            null
         }
 
-        return Briefing(count, incidentLine, weatherLines, errors)
+        return Briefing(true, count, detail, homeWeather, workWeather, errors)
     }
 }

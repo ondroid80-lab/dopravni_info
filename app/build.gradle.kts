@@ -7,12 +7,24 @@ android {
     namespace = "com.example.dopravniprehled"
     compileSdk = 35
 
+    // Stálý podpisový klíč ze GitHub Secrets: díky němu jde nová verze nainstalovat přes starou.
+    // Workflow obnoví soubor app/dopravni.jks z KEYSTORE_BASE64, heslo jde z prostředí.
+    signingConfigs {
+        create("shared") {
+            storeFile = file("dopravni.jks")
+            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "dopravni"
+            keyPassword = System.getenv("KEY_PASSWORD") ?: ""
+        }
+    }
+
     defaultConfig {
         applicationId = "com.example.dopravniprehled"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        // Každý běh na GitHubu zvýší číslo verze, aby Android přijal aktualizaci.
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionName = "1.0.${versionCode}"
 
         val tomtomKey = (project.findProperty("TOMTOM_KEY") as String?) ?: ""
         buildConfigField("String", "TOMTOM_KEY", "\"$tomtomKey\"")
@@ -25,6 +37,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("shared")
         }
     }
 

@@ -21,24 +21,22 @@ object Ui {
         setPadding(dp(ctx, 20), dp(ctx, 28), dp(ctx, 20), dp(ctx, 28))
     }
 
-    /** Karta s volitelným barevným okrajem. */
-    fun card(ctx: Context, stroke: Int? = null): MaterialCardView = MaterialCardView(ctx).apply {
-        radius = dp(ctx, 20).toFloat()
-        cardElevation = dp(ctx, 2).toFloat()
-        if (stroke != null) {
-            strokeWidth = dp(ctx, 2)
-            strokeColor = stroke
-        }
+    /** Měkká karta se zaoblenými rohy a pastelovým pozadím. */
+    fun card(ctx: Context, bg: Int): MaterialCardView = MaterialCardView(ctx).apply {
+        radius = dp(ctx, 28).toFloat()
+        cardElevation = dp(ctx, 1).toFloat()
+        strokeWidth = 0
+        setCardBackgroundColor(bg)
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(ctx, 14) }
+        ).apply { bottomMargin = dp(ctx, 16) }
     }
 
     /** Vnitřní rozložení karty. */
     fun inner(ctx: Context, vertical: Boolean = true): LinearLayout = LinearLayout(ctx).apply {
         orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-        setPadding(dp(ctx, 20), dp(ctx, 18), dp(ctx, 20), dp(ctx, 18))
+        setPadding(dp(ctx, 22), dp(ctx, 20), dp(ctx, 22), dp(ctx, 20))
     }
 
     fun text(
@@ -56,10 +54,10 @@ object Ui {
     }
 
     /** Jednoduchá karta: nadpis barvou a text pod ním. */
-    fun infoCard(ctx: Context, title: String, body: String, color: Int): MaterialCardView {
+    fun infoCard(ctx: Context, title: String, body: String, color: Int, bg: Int): MaterialCardView {
         val col = inner(ctx)
-        col.addView(text(ctx, title, 13f, bold = true, color = color))
+        col.addView(text(ctx, title, 14f, bold = true, color = color))
         col.addView(text(ctx, body, 15f))
-        return card(ctx, color).apply { addView(col) }
+        return card(ctx, bg).apply { addView(col) }
     }
 }

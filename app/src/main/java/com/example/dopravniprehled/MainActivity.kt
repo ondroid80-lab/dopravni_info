@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -44,7 +45,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadBriefing() {
-        showMessage("Načítám přehled…")
+        showMessage("Načítám přehled… ⏳")
         val ctx = applicationContext
         Thread {
             var briefing: Briefing? = null
@@ -63,13 +64,25 @@ class MainActivity : ComponentActivity() {
     private fun showMessage(text: String) {
         content.removeAllViews()
         addHeader()
-        content.addView(Ui.infoCard(this, "Chvilku strpení", text, Ui.color(this, R.color.blue_info)))
+        content.addView(
+            Ui.infoCard(
+                this, "Chvilku strpení", text,
+                Ui.color(this, R.color.blue_info), Ui.color(this, R.color.blue_soft)
+            )
+        )
     }
 
+    /** Pozdrav podle denní doby a dnešní datum. */
     private fun addHeader() {
-        content.addView(Ui.text(this, "Dnes na cestě", 28f, bold = true))
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val greeting = when {
+            hour < 11 -> "Dobré ráno ☀️"
+            hour < 18 -> "Dobré odpoledne 👋"
+            else -> "Dobrý večer 🌙"
+        }
+        content.addView(Ui.text(this, greeting, 28f, bold = true))
         val date = SimpleDateFormat("EEEE d. MMMM", Locale.forLanguageTag("cs-CZ")).format(Date())
-        content.addView(Ui.text(this, date.replaceFirstChar { it.uppercase() }, 15f))
+        content.addView(Ui.text(this, "Jedeme? Tady je přehled · ${date.replaceFirstChar { it.uppercase() }}", 15f))
     }
 
     private fun render(b: Briefing?, error: String?) {
@@ -77,32 +90,39 @@ class MainActivity : ComponentActivity() {
         addHeader()
 
         val green = Ui.color(this, R.color.green_primary)
+        val greenSoft = Ui.color(this, R.color.green_soft)
         val orange = Ui.color(this, R.color.orange_accent)
+        val orangeSoft = Ui.color(this, R.color.orange_soft)
         val blue = Ui.color(this, R.color.blue_info)
+        val blueSoft = Ui.color(this, R.color.blue_soft)
 
         when {
-            error != null -> content.addView(Ui.infoCard(this, "Chyba", error, orange))
-            b == null -> content.addView(Ui.infoCard(this, "Chyba", "Přehled se nepodařilo načíst.", orange))
+            error != null -> content.addView(
+                Ui.infoCard(this, "Ups, něco se nepovedlo 😕", error, orange, orangeSoft)
+            )
+            b == null -> content.addView(
+                Ui.infoCard(this, "Ups, něco se nepovedlo 😕", "Přehled se nepodařilo načíst.", orange, orangeSoft)
+            )
             !b.configured -> content.addView(
-                Ui.infoCard(this, "Nastavení", "Zadej adresy domova a práce v Nastavení.", blue)
+                Ui.infoCard(this, "Nejdřív nastavení ⚙️", "Zadej adresy domova a práce v Nastavení.", blue, blueSoft)
             )
             else -> {
-                content.addView(trafficCard(b, green, orange))
-                content.addView(weatherCard(b, blue))
-                val time = String.format(
-                    Locale.US, "%02d:%02d", Prefs.hour(this), Prefs.minute(this)
-                )
+                content.addView(trafficCard(b, green, greenSoft, orange, orangeSoft))
+                content.addView(weatherCard(b, blue, blueSoft))
+                val time = String.format(Locale.US, "%02d:%02d", Prefs.hour(this), Prefs.minute(this))
                 content.addView(
                     Ui.infoCard(
                         this,
-                        "Trasa a čas",
+                        "Trasa a čas 🚗",
                         "Domov: ${Prefs.homeAddress(this)}\nPráce: ${Prefs.workAddress(this)}\n" +
-                            "Notifikace každý den v $time",
-                        blue
+                            "Připomenu každé ráno v $time ⏰",
+                        blue, blueSoft
                     )
                 )
                 if (b.errors.isNotEmpty()) {
-                    content.addView(Ui.infoCard(this, "Upozornění", b.errors.joinToString("\n"), orange))
+                    content.addView(
+                        Ui.infoCard(this, "Drobnost 🤷", b.errors.joinToString("\n"), orange, orangeSoft)
+                    )
                 }
             }
         }
@@ -110,28 +130,32 @@ class MainActivity : ComponentActivity() {
         content.addView(buttonRow(blue, green))
     }
 
-    private fun trafficCard(b: Briefing, green: Int, orange: Int): MaterialCardView {
-        val accent = if (b.incidentCount == 0) green else orange
+    private fun trafficCard(
+        b: Briefing, green: Int, greenSoft: Int, orange: Int, orangeSoft: Int
+    ): MaterialCardView {
+        val clear = b.incidentCount == 0
+        val accent = if (clear) green else orange
+        val bg = if (clear) greenSoft else orangeSoft
         val col = Ui.inner(this)
-        col.addView(Ui.text(this, "🚦  PROVOZ", 13f, bold = true, color = accent))
-        col.addView(Ui.text(this, b.incidentCount.toString(), 44f, bold = true, color = accent))
-        val detail = if (b.incidentCount == 0) {
-            "Na trase nejsou žádné incidenty"
+        col.addView(Ui.text(this, if (clear) "🚦 Provoz 😊" else "🚦 Provoz 🚧", 14f, bold = true, color = accent))
+        col.addView(Ui.text(this, b.incidentCount.toString(), 48f, bold = true, color = accent))
+        val detail = if (clear) {
+            "Na trase je klid 🎉"
         } else {
             "Incidentů na trase\n${b.incidentDetail}"
         }
         col.addView(Ui.text(this, detail, 15f))
-        return Ui.card(this, accent).apply { addView(col) }
+        return Ui.card(this, bg).apply { addView(col) }
     }
 
-    private fun weatherCard(b: Briefing, blue: Int): MaterialCardView {
+    private fun weatherCard(b: Briefing, blue: Int, blueSoft: Int): MaterialCardView {
         val col = Ui.inner(this)
-        col.addView(Ui.text(this, "🌤  POČASÍ", 13f, bold = true, color = blue))
+        col.addView(Ui.text(this, "🌤 Počasí", 14f, bold = true, color = blue))
         val row = Ui.inner(this, vertical = false).apply { setPadding(0, 0, 0, 0) }
         row.addView(weatherBlock("🏠 Doma", b.home, blue))
         row.addView(weatherBlock("💼 Práce", b.work, blue))
         col.addView(row)
-        return Ui.card(this, blue).apply { addView(col) }
+        return Ui.card(this, blueSoft).apply { addView(col) }
     }
 
     private fun weatherBlock(label: String, w: WeatherNow?, blue: Int): LinearLayout {
@@ -158,13 +182,15 @@ class MainActivity : ComponentActivity() {
             setPadding(0, Ui.dp(this@MainActivity, 8), 0, 0)
         }
         val refresh = MaterialButton(this).apply {
-            text = "Obnovit"
+            text = "🔄 Obnovit"
+            cornerRadius = Ui.dp(this@MainActivity, 24)
             backgroundTintList = ColorStateList.valueOf(green)
             setOnClickListener { loadBriefing() }
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         val settings = MaterialButton(this).apply {
-            text = "Nastavení"
+            text = "⚙️ Nastavení"
+            cornerRadius = Ui.dp(this@MainActivity, 24)
             backgroundTintList = ColorStateList.valueOf(blue)
             setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {

@@ -44,6 +44,28 @@ data class Briefing(
 
 object Api {
 
+    /** Návrh z našeptávače: text adresy a její souřadnice. */
+    data class Suggestion(val label: String, val point: Prefs.Point)
+
+    /** Našeptávač adres v Česku (TomTom Search, typeahead). */
+    fun suggest(query: String, key: String): List<Suggestion> {
+        if (key.isBlank() || query.length < 3) return emptyList()
+        val q = URLEncoder.encode(query, "UTF-8").replace("+", "%20")
+        val url = "https://api.tomtom.com/search/2/search/$q.json" +
+            "?key=$key&typeahead=true&limit=5&countrySet=CZ&idxSet=Addr"
+        val arr = JSONObject(get(url)).optJSONArray("results") ?: return emptyList()
+        val out = mutableListOf<Suggestion>()
+        for (i in 0 until arr.length()) {
+            val r = arr.getJSONObject(i)
+            val label = r.optJSONObject("address")?.optString("freeformAddress").orEmpty()
+            val pos = r.optJSONObject("position") ?: continue
+            if (label.isNotBlank()) {
+                out.add(Suggestion(label, Prefs.Point(pos.getDouble("lat"), pos.getDouble("lon"))))
+            }
+        }
+        return out
+    }
+
     private fun get(url: String, headers: Map<String, String> = emptyMap()): String {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 15_000

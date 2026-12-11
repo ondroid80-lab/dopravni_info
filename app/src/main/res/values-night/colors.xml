@@ -3,4 +3,7 @@
     <color name="green_soft">#1F3A22</color>
     <color name="orange_soft">#3D2A14</color>
     <color name="blue_soft">#17293D</color>
+    <color name="page">#121418</color>
+    <color name="surface">#22252D</color>
+    <color name="muted">#9CA3AF</color>
 </resources>

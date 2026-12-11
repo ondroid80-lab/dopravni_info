@@ -10,7 +10,7 @@ import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.Filter
-import android.widget.FilterResults
+import android.widget.Filter.FilterResults
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
